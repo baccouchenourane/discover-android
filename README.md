@@ -8,7 +8,7 @@ Application Android de **Visual Storytelling audio-visuel synchronisé** : chaqu
 
 - **Cahier des charges :** [`docs/cahier-des-charges.pdf`](docs/cahier-des-charges.pdf)
 - **Maquette mobile :** [`docs/maquette-mobile.png`](docs/maquette-mobile.png)
-- **Captures d'écran :** [`docs/screenshots/`](docs/screenshots/) *(ajoutez vos captures `01-accueil.png`, `02-explorer.png`, `03-lecteur.png`, etc. dans ce dossier)*
+- **Captures d'écran :** [`docs/screenshots/`](docs/screenshots/) 
 
 ---
 
