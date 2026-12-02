@@ -10,6 +10,7 @@ import com.example.data.model.EpisodeWithVisuals
 import com.example.data.model.Favorite
 import com.example.data.model.ListeningHistory
 import com.example.data.model.PlaybackProgress
+import com.example.data.model.User
 import com.example.data.model.UserProfile
 import com.example.data.model.VisualResource
 import kotlinx.coroutines.flow.Flow
@@ -126,4 +127,17 @@ interface DiscoverDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertUserProfile(profile: UserProfile)
+
+    // --- Local Users (Auth) ---
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertUser(user: User): Long
+
+    @Query("SELECT * FROM users WHERE LOWER(username) = LOWER(:username) LIMIT 1")
+    suspend fun getUserByUsername(username: String): User?
+
+    @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
+    fun getUserById(userId: Long): Flow<User?>
+
+    @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
+    suspend fun getUserByIdSync(userId: Long): User?
 }

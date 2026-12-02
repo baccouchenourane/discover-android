@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -41,9 +42,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.repository.AuthSessionState
 import com.example.ui.DiscoverTab
 import com.example.ui.DiscoverViewModel
 import com.example.ui.Screen
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.AuthViewModel
 import com.example.ui.explore.CatalogScreen
 import com.example.ui.explore.EpisodeDetailScreen
 import com.example.ui.explore.GalleryScreen
@@ -70,6 +74,7 @@ import com.example.ui.theme.DiscoverTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModel: DiscoverViewModel by viewModels()
+    private val authViewModel: AuthViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,7 +83,36 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DiscoverTheme {
-                DiscoverApp(viewModel = viewModel)
+                val sessionState by authViewModel.sessionState.collectAsStateWithLifecycle()
+                when (val session = sessionState) {
+                    AuthSessionState.Loading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(DiscoverBackground),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = DiscoverLavender)
+                        }
+                    }
+
+                    AuthSessionState.Unauthenticated -> {
+                        AuthScreen(viewModel = authViewModel)
+                    }
+
+                    is AuthSessionState.Authenticated -> {
+                        DiscoverApp(
+                            viewModel = viewModel,
+                            currentUsername = session.user.username,
+                            onLogout = {
+                                viewModel.playbackManager.pause()
+                                viewModel.savePlaybackProgressNow()
+                                viewModel.setTab(DiscoverTab.HOME)
+                                authViewModel.logout()
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -100,7 +134,11 @@ class MainActivity : ComponentActivity() {
  * le mini-lecteur et les feuilles modales globales.
  */
 @Composable
-fun DiscoverApp(viewModel: DiscoverViewModel) {
+fun DiscoverApp(
+    viewModel: DiscoverViewModel,
+    currentUsername: String? = null,
+    onLogout: () -> Unit = {}
+) {
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val inspectedVisual by viewModel.inspectedVisual.collectAsStateWithLifecycle()
@@ -138,10 +176,17 @@ fun DiscoverApp(viewModel: DiscoverViewModel) {
                     ) {
                         Crossfade(targetState = currentTab, label = "tab_crossfade") { tab ->
                             when (tab) {
-                                DiscoverTab.HOME -> HomeScreen(viewModel = viewModel)
+                                DiscoverTab.HOME -> HomeScreen(
+                                    viewModel = viewModel,
+                                    loggedInUsername = currentUsername
+                                )
                                 DiscoverTab.CATALOG -> CatalogScreen(viewModel = viewModel)
                                 DiscoverTab.COLLECTION -> CollectionScreen(viewModel = viewModel)
-                                DiscoverTab.PROFILE -> ProfileScreen(viewModel = viewModel)
+                                DiscoverTab.PROFILE -> ProfileScreen(
+                                    viewModel = viewModel,
+                                    loggedInUsername = currentUsername,
+                                    onLogout = onLogout
+                                )
                             }
                         }
 

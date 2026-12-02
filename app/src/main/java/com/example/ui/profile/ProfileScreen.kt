@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -88,6 +89,8 @@ private data class DiscoverBadge(
 @Composable
 fun ProfileScreen(
     viewModel: DiscoverViewModel,
+    loggedInUsername: String? = null,
+    onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val userName by viewModel.userName.collectAsStateWithLifecycle()
@@ -190,6 +193,28 @@ fun ProfileScreen(
             }
         }
 
+        if (!loggedInUsername.isNullOrBlank()) {
+            Surface(
+                color = DiscoverSurfaceContainer,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .padding(bottom = 6.dp)
+                    .border(1.dp, DiscoverBorder, RoundedCornerShape(50))
+            ) {
+                Text(
+                    text = "@$loggedInUsername",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    ),
+                    color = DiscoverLavenderLight,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .testTag("profile_connected_username")
+                )
+            }
+        }
+
         Text(
             text = "Explorer • Apprendre • Grandir",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -274,6 +299,38 @@ fun ProfileScreen(
                 title = "À propos de DISCOVER",
                 onClick = { showAboutDialog = true },
                 modifier = Modifier.testTag("profile_about_button")
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        OutlinedButton(
+            onClick = onLogout,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            ),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .testTag("profile_logout_button")
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Logout,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Se déconnecter",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
             )
         }
     }

@@ -274,4 +274,110 @@ class ExampleRobolectricTest {
             assertTrue(storedProfile.preferredTopics.contains("Culture générale"))
         }
     }
+
+    @Test
+    fun `verify auth username and password validation rules`() {
+        // Nom d'utilisateur invalide
+        assertNotNull(com.example.utils.InputValidator.validateUsername(""))
+        assertNotNull(com.example.utils.InputValidator.validateUsername("  "))
+        assertNotNull(com.example.utils.InputValidator.validateUsername("ab"))
+        assertNotNull(com.example.utils.InputValidator.validateUsername("a".repeat(31)))
+        assertNotNull(com.example.utils.InputValidator.validateUsername("user@bad!"))
+        assertEquals(null, com.example.utils.InputValidator.validateUsername("nourane_tp6"))
+        assertEquals(null, com.example.utils.InputValidator.validateUsername("Nourane B"))
+
+        // Mot de passe invalide
+        assertNotNull(com.example.utils.InputValidator.validatePassword(""))
+        assertNotNull(com.example.utils.InputValidator.validatePassword("     "))
+        assertNotNull(com.example.utils.InputValidator.validatePassword("12345"))
+        assertNotNull(com.example.utils.InputValidator.validatePassword("a".repeat(65)))
+        assertEquals(null, com.example.utils.InputValidator.validatePassword("discover2026"))
+    }
+
+    @Test
+    fun `verify PasswordHasher generates unique salts and verifies PBKDF2 hashes`() {
+        val hash1 = com.example.utils.PasswordHasher.hashPassword("MonMotDePasse123")
+        val hash2 = com.example.utils.PasswordHasher.hashPassword("MonMotDePasse123")
+
+        assertTrue("Le sel doit être aléatoire et distinct", hash1.salt != hash2.salt)
+        assertTrue("Le hachage ne doit jamais contenir le mot de passe en clair", !hash1.hash.contains("MonMotDePasse123"))
+        assertTrue(
+            com.example.utils.PasswordHasher.verifyPassword(
+                password = "MonMotDePasse123",
+                storedHash = hash1.hash,
+                storedSalt = hash1.salt
+            )
+        )
+        assertTrue(
+            !com.example.utils.PasswordHasher.verifyPassword(
+                password = "MauvaisMotDePasse",
+                storedHash = hash1.hash,
+                storedSalt = hash1.salt
+            )
+        )
+        assertTrue(
+            !com.example.utils.PasswordHasher.verifyPassword(
+                password = "MonMotDePasse123",
+                storedHash = "corrupted",
+                storedSalt = "corrupted"
+            )
+        )
+    }
+
+    @Test
+    fun `verify AuthRepository registers logs in persists session and logs out`() {
+        kotlinx.coroutines.runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val authRepo = com.example.data.repository.AuthRepository(context)
+
+            // 1. Inscription valide
+            val registerResult = authRepo.register("nourane_test", "secret2026")
+            assertTrue(registerResult is com.example.data.repository.AuthResult.Success)
+            val createdUser = (registerResult as com.example.data.repository.AuthResult.Success).user
+            assertEquals("nourane_test", createdUser.username)
+            assertTrue(createdUser.passwordHash != "secret2026")
+
+            // Vérifier la session persistée après inscription
+            val sessionAfterRegister = authRepo.sessionState.first()
+            assertTrue(sessionAfterRegister is com.example.data.repository.AuthSessionState.Authenticated)
+            assertEquals(
+                "nourane_test",
+                (sessionAfterRegister as com.example.data.repository.AuthSessionState.Authenticated).user.username
+            )
+
+            // 2. Doublon de nom d'utilisateur refusé (insensible à la casse)
+            val duplicateResult = authRepo.register("Nourane_Test", "autreSecret99")
+            assertTrue(duplicateResult is com.example.data.repository.AuthResult.Error)
+            assertEquals(
+                "Ce nom d'utilisateur est déjà utilisé.",
+                (duplicateResult as com.example.data.repository.AuthResult.Error).message
+            )
+
+            // 3. Déconnexion supprime la session
+            authRepo.logout()
+            val sessionAfterLogout = authRepo.sessionState.first()
+            assertTrue(sessionAfterLogout is com.example.data.repository.AuthSessionState.Unauthenticated)
+
+            // 4. Connexion avec utilisateur inexistant / mauvais mot de passe
+            val unknownResult = authRepo.login("inconnu_xyz", "secret2026")
+            assertTrue(unknownResult is com.example.data.repository.AuthResult.Error)
+            assertEquals(
+                "Utilisateur introuvable.",
+                (unknownResult as com.example.data.repository.AuthResult.Error).message
+            )
+
+            val wrongPwdResult = authRepo.login("nourane_test", "mauvais123")
+            assertTrue(wrongPwdResult is com.example.data.repository.AuthResult.Error)
+            assertEquals(
+                "Mot de passe incorrect.",
+                (wrongPwdResult as com.example.data.repository.AuthResult.Error).message
+            )
+
+            // 5. Reconnexion valide restaure la session
+            val loginOk = authRepo.login("nourane_test", "secret2026")
+            assertTrue(loginOk is com.example.data.repository.AuthResult.Success)
+            val sessionAfterLogin = authRepo.sessionState.first()
+            assertTrue(sessionAfterLogin is com.example.data.repository.AuthSessionState.Authenticated)
+        }
+    }
 }

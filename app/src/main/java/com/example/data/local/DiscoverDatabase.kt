@@ -10,6 +10,7 @@ import com.example.data.model.Episode
 import com.example.data.model.Favorite
 import com.example.data.model.ListeningHistory
 import com.example.data.model.PlaybackProgress
+import com.example.data.model.User
 import com.example.data.model.UserProfile
 import com.example.data.model.VisualResource
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 /**
  * Base de données Room (SQLite) de l'application DISCOVER.
  * Stocke le catalogue d'épisodes, les visuels synchronisés, les favoris,
- * la progression de lecture, l'historique d'écoute et le profil utilisateur.
+ * la progression de lecture, l'historique d'écoute, le profil et les comptes utilisateurs.
  */
 @Database(
     entities = [
@@ -28,9 +29,10 @@ import kotlinx.coroutines.launch
         Favorite::class,
         PlaybackProgress::class,
         ListeningHistory::class,
-        UserProfile::class
+        UserProfile::class,
+        User::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class DiscoverDatabase : RoomDatabase() {
@@ -92,6 +94,23 @@ abstract class DiscoverDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        username TEXT NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        salt TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_users_username ON users(username)")
+            }
+        }
+
         /**
          * Retourne l'instance singleton de [DiscoverDatabase].
          */
@@ -102,7 +121,7 @@ abstract class DiscoverDatabase : RoomDatabase() {
                     DiscoverDatabase::class.java,
                     "discover_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration()
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

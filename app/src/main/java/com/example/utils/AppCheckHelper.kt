@@ -10,6 +10,7 @@ import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val TAG = "AppCheckInit"
+private const val LOGCAT_APPCHECK_TAG = "AppCheck"
 
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
 private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
@@ -17,7 +18,13 @@ private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_S
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 /**
- * Initialise Firebase App Check avec le fournisseur Debug ou Play/reCAPTCHA selon le type de build.
+ * Initialise Firebase App Check avec le fournisseur Debug ou reCAPTCHA selon le type de build.
+ *
+ * En mode debug :
+ * - Si un jeton `FIREBASE_APPCHECK_DEBUG_TOKEN` est transmis par l'Intent (cas AI Studio),
+ *   il est persisté de manière synchrone avant l'installation de `DebugAppCheckProviderFactory`.
+ * - Sinon (cas Android Studio sur poste local), `DebugAppCheckProviderFactory` est installé
+ *   et le jeton debug généré est affiché dans Logcat sous le tag `"AppCheck"`.
  */
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
@@ -26,27 +33,47 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         }
 
         if (BuildConfig.DEBUG) {
+            val persistenceKey = FirebaseApp.getInstance().persistenceKey
+            val prefs = context.getSharedPreferences(
+                "$DEBUG_STORE_PREFIX$persistenceKey",
+                Context.MODE_PRIVATE
+            )
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+            val appCheck = FirebaseAppCheck.getInstance()
 
             if (!debugToken.isNullOrEmpty()) {
-                val persistenceKey = FirebaseApp.getInstance().persistenceKey
-                val prefs = context.getSharedPreferences(
-                    "$DEBUG_STORE_PREFIX$persistenceKey",
-                    Context.MODE_PRIVATE
-                )
-                // Synchronous commit() ensures the debug secret is persisted before provider initialization
+                // Écriture synchrone (.commit) requise avant l'initialisation du fournisseur debug
                 prefs.edit()
                     .putString(DEBUG_SECRET_KEY, debugToken)
                     .commit()
-                Log.d(TAG, "App Check debug secret configured successfully.")
+                appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+                Log.d(TAG, "App Check debug secret configured from Intent extra.")
             } else {
-                Log.w(TAG, "No debug token found in Intent extra.")
+                appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+                val storedSecret = prefs.getString(DEBUG_SECRET_KEY, null)
+                if (!storedSecret.isNullOrBlank()) {
+                    Log.i(
+                        LOGCAT_APPCHECK_TAG,
+                        "Jeton debug App Check à enregistrer dans la console Firebase : $storedSecret"
+                    )
+                } else {
+                    // Déclenche la génération du secret debug si absent puis l'affiche sous le tag "AppCheck"
+                    appCheck.getAppCheckToken(false).addOnCompleteListener {
+                        val generatedSecret = prefs.getString(DEBUG_SECRET_KEY, null)
+                        if (!generatedSecret.isNullOrBlank()) {
+                            Log.i(
+                                LOGCAT_APPCHECK_TAG,
+                                "Jeton debug App Check à enregistrer dans la console Firebase : $generatedSecret"
+                            )
+                        } else {
+                            Log.i(
+                                LOGCAT_APPCHECK_TAG,
+                                "DebugAppCheckProviderFactory actif. Consultez Logcat (DebugAppCheckProvider) pour copier le jeton debug dans la console Firebase."
+                            )
+                        }
+                    }
+                }
             }
-
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
             val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
             if (resId != 0) {

@@ -86,6 +86,7 @@ import com.example.utils.formatSeconds
 @Composable
 fun HomeScreen(
     viewModel: DiscoverViewModel,
+    loggedInUsername: String? = null,
     modifier: Modifier = Modifier
 ) {
     val episodes by viewModel.filteredEpisodes.collectAsStateWithLifecycle()
@@ -97,7 +98,8 @@ fun HomeScreen(
     val recommendationState by viewModel.recommendationState.collectAsStateWithLifecycle()
     val preferredTopics by viewModel.preferredTopics.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
-    val firstName = userName.trim().substringBefore(" ").ifBlank { "explorateur" }
+    val firstName = userName.trim().substringBefore(" ")
+        .ifBlank { loggedInUsername?.trim()?.substringBefore(" ")?.ifBlank { null } ?: "explorateur" }
 
     var showAboutDialog by remember { mutableStateOf(false) }
     var showRecommendationsSheet by remember { mutableStateOf(false) }

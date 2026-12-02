@@ -13,9 +13,14 @@ object InputValidator {
 
     const val MIN_PROFILE_NAME_LENGTH = 2
     const val MAX_PROFILE_NAME_LENGTH = 40
+    const val MIN_USERNAME_LENGTH = 3
+    const val MAX_USERNAME_LENGTH = 30
+    const val MIN_PASSWORD_LENGTH = 6
+    const val MAX_PASSWORD_LENGTH = 64
     const val MAX_CHAT_QUESTION_LENGTH = 500
 
     private val PROFILE_NAME_REGEX = Regex("^[\\p{L}][\\p{L}\\p{N}\\s'\\-.]*$")
+    private val USERNAME_REGEX = Regex("^[\\p{L}\\p{N}][\\p{L}\\p{N}._\\-\\s]*$")
 
     /**
      * Valide un nom d'utilisateur saisi dans l'écran Profil.
@@ -32,6 +37,41 @@ object InputValidator {
                 "Le nom ne doit pas dépasser $MAX_PROFILE_NAME_LENGTH caractères."
             !PROFILE_NAME_REGEX.matches(trimmed) ->
                 "Saisie invalide : commencez par une lettre et évitez les caractères spéciaux."
+            else -> null
+        }
+    }
+
+    /**
+     * Valide un nom d'utilisateur pour l'inscription et la connexion.
+     *
+     * @return Message d'erreur explicite en français, ou `null` si le nom est valide.
+     */
+    fun validateUsername(rawUsername: String): String? {
+        val trimmed = rawUsername.trim()
+        return when {
+            trimmed.isEmpty() -> "Le nom d'utilisateur ne peut pas être vide."
+            trimmed.length < MIN_USERNAME_LENGTH ->
+                "Le nom d'utilisateur doit contenir au moins $MIN_USERNAME_LENGTH caractères."
+            trimmed.length > MAX_USERNAME_LENGTH ->
+                "Le nom d'utilisateur ne doit pas dépasser $MAX_USERNAME_LENGTH caractères."
+            !USERNAME_REGEX.matches(trimmed) ->
+                "Nom d'utilisateur invalide : utilisez uniquement lettres, chiffres, espaces, points ou tirets."
+            else -> null
+        }
+    }
+
+    /**
+     * Valide un mot de passe pour l'inscription et la connexion.
+     *
+     * @return Message d'erreur explicite en français, ou `null` si le mot de passe est valide.
+     */
+    fun validatePassword(rawPassword: String): String? {
+        return when {
+            rawPassword.isBlank() -> "Le mot de passe ne peut pas être vide."
+            rawPassword.length < MIN_PASSWORD_LENGTH ->
+                "Le mot de passe doit contenir au moins $MIN_PASSWORD_LENGTH caractères."
+            rawPassword.length > MAX_PASSWORD_LENGTH ->
+                "Le mot de passe ne doit pas dépasser $MAX_PASSWORD_LENGTH caractères."
             else -> null
         }
     }
